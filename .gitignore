@@ -18,3 +18,7 @@ Thumbs.db
 
 # Local settings
 config.json
+build/
+dist/
+*.wixobj
+*.wixpdb
