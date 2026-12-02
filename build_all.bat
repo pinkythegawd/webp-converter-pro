@@ -6,37 +6,43 @@ REM  Outputs everything into  \dist\releases\ :
 REM     - WebPConverterPro.exe                (portable, from PyInstaller)
 REM     - WebPConverterPro-Setup-vX.Y.Z.exe   (Inno Setup wizard installer)
 REM     - WebPConverterPro-vX.Y.Z.msi         (WiX/Windows Installer)
-REM  Upload both installers to GitHub Releases:
-REM     gh release create v1.1.0 dist\releases\WebPConverterPro-Setup-v1.1.0.exe ^
-REM                              dist\releases\WebPConverterPro-v1.1.0.msi ^
-REM                              dist\releases\WebPConverterPro.exe ^
-REM         --title "v1.1.0 - ..." --notes "..."
 REM ==================================================================
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
 set VERSION=1.1.0
 
 echo [1/7] Checking build tools...
-python --version            >nul 2>&1 || (echo Python 3.10+ required & pause & exit /b 1)
-where iscc >nul 2>&1 && set INNO_FOUND=1 || set INNO_FOUND=0
+python --version >nul 2>&1 || (echo Python 3.10+ required & pause & exit /b 1)
+
+set INNO_FOUND=0
+set ISCC=
+if exist "%ProgramFiles%\Inno Setup 7\ISCC.exe"      set ISCC="%ProgramFiles%\Inno Setup 7\ISCC.exe"
+if exist "%ProgramFiles(x86)%\Inno Setup 7\ISCC.exe" set ISCC="%ProgramFiles(x86)%\Inno Setup 7\ISCC.exe"
+if exist "%ProgramFiles%\Inno Setup 6\ISCC.exe"      set ISCC="%ProgramFiles%\Inno Setup 6\ISCC.exe"
 if exist "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" set ISCC="%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"
-if exist "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" set INNO_FOUND=1
-where candle >nul 2>&1 && set WIX_FOUND=1 || set WIX_FOUND=0
-if exist "%WIX%\bin\candle.exe" set WIX_FOUND=1
-echo.    Inno: %INNO_FOUND%   WiX: %WIX_FOUND%
+if defined ISCC set INNO_FOUND=1
+
+set WIX_FOUND=0
+set WIX=
+if exist "%ProgramFiles(x86)%\WiX Toolset v3.14\bin\candle.exe" set WIX="%ProgramFiles(x86)%\WiX Toolset v3.14\bin"
+if exist "%ProgramFiles(x86)%\WiX Toolset v3.11\bin\candle.exe" set WIX="%ProgramFiles(x86)%\WiX Toolset v3.11\bin"
+if exist "%ProgramFiles%\WiX Toolset v3.14\bin\candle.exe"      set WIX="%ProgramFiles%\WiX Toolset v3.14\bin"
+if defined WIX set WIX_FOUND=1
+echo.     Inno: %INNO_FOUND%    WiX: %WIX_FOUND%
 
 echo [2/7] Installing Python dependencies...
-python -m pip install -r requirements.txt  --quiet
-python -m pip install pyinstaller          --quiet
+python -m pip install -r requirements.txt --quiet
+python -m pip install pyinstaller --quiet
 
 echo [3/7] Generating custom assets + installer images...
-python scripts\generate_assets.py          >nul
+python scripts\generate_assets.py           >nul
 python scripts\generate_installer_images.py >nul
 
 echo [4/7] Cleaning previous builds...
-if exist build       rmdir /s /q build
-if exist dist        rmdir /s /q dist
+if exist build rmdir /s /q build
+if exist dist  rmdir /s /q dist
 if exist installer\build rmdir /s /q installer\build
+if exist installer\*.wixobj del /q installer\*.wixobj
 
 echo [5/7] Compiling portable .exe with PyInstaller...
 python -m PyInstaller --noconfirm --clean --onefile --windowed ^
@@ -49,8 +55,8 @@ if errorlevel 1 ( echo PyInstaller failed & pause & exit /b 1 )
 
 if not exist dist\releases mkdir dist\releases
 
-echo [6/7] Compiling Inno Setup Wizard installer...
-if %INNO_FOUND%==1 (
+echo [6/7] Compiling Inno Setup wizard installer...
+if "%INNO_FOUND%"=="1" (
     %ISCC% "installer\WebPConverterPro.iss" /DMyAppVersion=%VERSION%
     if errorlevel 1 ( echo Inno failed & pause & exit /b 1 )
 ) else (
@@ -58,11 +64,11 @@ if %INNO_FOUND%==1 (
 )
 
 echo [7/7] Compiling WiX MSI installer...
-if %WIX_FOUND%==1 (
+if "%WIX_FOUND%"=="1" (
     pushd installer
-    candle.exe -arch x64 -o WebPConverterPro.wixobj WebPConverterPro.wxs -dVersion=%VERSION%
+    %WIX%\candle.exe -arch x64 -o WebPConverterPro.wixobj WebPConverterPro.wxs -dVersion=%VERSION%
     if errorlevel 1 ( popd & echo WiX candle failed & pause & exit /b 1 )
-    light.exe -ext WixUIExtension -o "..\dist\releases\WebPConverterPro-v%VERSION%.msi" ^
+    %WIX%\light.exe -ext WixUIExtension -o "..\dist\releases\WebPConverterPro-v%VERSION%.msi" ^
               WebPConverterPro.wixobj
     if errorlevel 1 ( popd & echo WiX light failed & pause & exit /b 1 )
     popd
@@ -73,7 +79,6 @@ if %WIX_FOUND%==1 (
 echo.
 echo ============================================
 echo  Build complete! Staged in  dist\releases :
-type nul
 dir /b dist\releases
 echo ============================================
 echo.

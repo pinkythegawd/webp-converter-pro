@@ -17,39 +17,60 @@
       Id="6C9B52F4-8F5A-48F1-9B61-5516C5AC8E1F"
       Name="WebP Converter Pro"
       Language="1033"
+      Codepage="65001"
       Version="$(var.Version)"
       Manufacturer="pinkythegawd (MikePinku)"
       UpgradeCode="D9D4A385-9AAE-43AD-97CE-1F9B7B4A7A3F">
 
     <!-- MSI package with MajorUpgrade: clean install/uninstall/upgrade -->
     <Package InstallerVersion="200" Compressed="yes" InstallScope="perMachine"
-             Description="WebP Converter Pro — Secure, offline .webp → .png / .jpg converter"
+             Description="WebP Converter Pro - Secure offline webp to png/jpg conversion"
              Comments="MIT licensed, made by pinkythegawd (MikePinku)"/>
     <MajorUpgrade DowngradeErrorMessage="A newer version is already installed."
                   AllowSameVersionUpgrades="yes"/>
     <MediaTemplate EmbedCab="yes"/>
-    <UI><UIRef Id="WixUI_Advanced"/><Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR"/></UI>
+    <Property Id="ApplicationFolderName" Value="WebP Converter Pro"/>
+    <Property Id="WixAppFolder" Value="WixPerMachineFolder"/>
+    <UI>
+      <UIRef Id="WixUI_InstallDir"/>
+      <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR"/>
+    </UI>
     <Icon Id="WebPConverterProIco.exe" SourceFile="../assets/favicon.ico"/>
     <Property Id="ARPPRODUCTICON" Value="WebPConverterProIco.exe"/>
     <Property Id="ARPHELPLINK" Value="https://github.com/pinkythegawd/webp-converter-pro"/>
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/pinkythegawd/webp-converter-pro"/>
     <Property Id="ARPNOREPAIR" Value="1"/>
-    <Launch Condition="Installed OR VersionNT &gt;= 601"
-            Message="Windows 10 or 11 required."/>
+    <Condition Message="Windows 10 or 11 required.">
+      <![CDATA[Installed OR (VersionNT >= 601)]]>
+    </Condition>
 
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="ProgramFiles64Folder">
         <Directory Id="INSTALLDIR" Name="WebP Converter Pro">
           <Component Id="MainExe" Guid="9AA28FE5-25D3-4B54-A1C7-23ABD5C421A9">
             <File Id="WebPConverterProExe" Name="WebPConverterPro.exe"
-                  Source="..\dist\WebPConverterPro.exe" KeyPath="yes"/>
+                  Source="..\dist\WebPConverterPro.exe"/>
+            <RegistryKey Root="HKCU" Key="Software\WebPConverterPro" ForceDeleteOnUninstall="yes">
+              <RegistryValue Type="string" Name="Installed"
+                             Value="[Version]" KeyPath="yes"/>
+            </RegistryKey>
+          </Component>
+          <Component Id="Shortcuts" Guid="B79F0CB8-B63A-4E50-BB4D-59AE72B2A9E7">
+            <RegistryKey Root="HKCU" Key="Software\WebPConverterPro\Shortcuts" ForceDeleteOnUninstall="yes">
+              <RegistryValue Type="integer" Name="Created"
+                             Value="1" KeyPath="yes"/>
+            </RegistryKey>
             <!-- Desktop shortcut -->
             <Shortcut Id="DesktopShortcut" Name="WebP Converter Pro"
-                      Directory="DesktopFolder" WorkingDirectory="INSTALLDIR"
+                      Directory="DesktopFolder"
+                      Target="[INSTALLDIR]WebPConverterPro.exe"
+                      WorkingDirectory="INSTALLDIR"
                       Icon="WebPConverterProIco.exe" Advertise="no"/>
             <!-- Start Menu shortcut -->
             <Shortcut Id="StartMenuShortcut" Name="WebP Converter Pro"
-                      Directory="ProgramMenuFolder" WorkingDirectory="INSTALLDIR"
+                      Directory="ProgramMenuFolder"
+                      Target="[INSTALLDIR]WebPConverterPro.exe"
+                      WorkingDirectory="INSTALLDIR"
                       Icon="WebPConverterProIco.exe" Advertise="no"/>
           </Component>
           <Component Id="Readme" Guid="E1B7FB87-0FBA-43AC-846B-6C9E5D7AB712">
@@ -68,18 +89,18 @@
               <RegistryKey Key="command"
                            ForceDeleteOnUninstall="yes">
                 <RegistryValue Type="string" Name="@"
-                               Value='"[INSTALLDIR]WebPConverterPro.exe" "convert" "%1" png' KeyPath="yes"/>
+                               Value='"[INSTALLDIR]WebPConverterPro.exe" "convert" "%1" png'/>
               </RegistryKey>
             </RegistryKey>
             <RegistryKey Root="HKCU"
                          Key="Software\Classes\SystemFileAssociations\.webp\shell\WebPConverterPro\ConvertToJPG"
                          ForceDeleteOnUninstall="yes">
               <RegistryValue Type="string" Name="@"
-                             Value="Convert to JPG" KeyPath="yes"/>
+                             Value="Convert to JPG"/>
               <RegistryKey Key="command"
                            ForceDeleteOnUninstall="yes">
                 <RegistryValue Type="string" Name="@"
-                               Value='"[INSTALLDIR]WebPConverterPro.exe" "convert" "%1" jpg' KeyPath="yes"/>
+                               Value='"[INSTALLDIR]WebPConverterPro.exe" "convert" "%1" jpg'/>
               </RegistryKey>
             </RegistryKey>
             <Condition>CONTEXTMENU</Condition>
@@ -94,6 +115,7 @@
              Description="Core converter application"
              Level="1" Absent="disallow" AllowAdvertise="no">
       <ComponentRef Id="MainExe"/>
+      <ComponentRef Id="Shortcuts"/>
       <ComponentRef Id="Readme"/>
       <ComponentRef Id="License"/>
       <ComponentRef Id="ContextMenu"/>
