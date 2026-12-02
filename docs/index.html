@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WebP Converter Pro — free offline .webp → .png / .jpg converter for Windows</title>
+<meta name="description" content="WebP Converter Pro converts .webp images to .png or .jpg in seconds — batch, offline, private. 100% free & open-source (MIT). Made by pinkythegawd (MikePinku).">
+<meta name="keywords" content="webp converter, webp to png, webp to jpg, image converter, windows app, open source, MikePinku, pinkythegawd">
+<link rel="icon" type="image/x-icon" href="assets/favicon.ico">
+<link rel="icon" type="image/png" href="assets/logo.png">
+<style>
+  :root{
+    --bg:#141420; --bg2:#1b1b28; --surface:#20202E; --surface2:#242433;
+    --text:#EDEDF5; --sub:#9d9db4; --line:#2c2c3d;
+    --pink:#E4338C; --magenta:#B23AB8; --purple:#7B3FE4;
+    --top:#FF7DDD;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--text);font-family:"Segoe UI",system-ui,-apple-system,sans-serif;line-height:1.6;overflow-x:hidden}
+  a{color:var(--top)}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 24px}
+  .btn{display:inline-block;padding:13px 26px;border-radius:10px;text-decoration:none;font-weight:600;transition:.18s;border:1px solid var(--line);color:var(--text)}
+  .btn:hover{transform:translateY(-2px);border-color:var(--pink)}
+  .btn-grad{background:linear-gradient(135deg,var(--pink),var(--magenta) 55%,var(--purple));color:#fff;border:none;box-shadow:0 8px 24px rgba(228,51,140,.28)}
+  .btn-grad:hover{box-shadow:0 12px 30px rgba(228,51,140,.42)}
+  .btn-ghost{background:rgba(255,255,255,.04)}
+  .btn-icon{display:inline-flex;align-items:center;gap:9px}
+
+  /* ---------- top bar ---------- */
+  nav{position:sticky;top:0;z-index:50;background:rgba(20,20,32,.86);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;align-items:center;gap:20px;padding-top:12px;padding-bottom:12px}
+  nav img{height:34px}
+  nav .name{font-weight:700;font-size:15px}
+  nav .name em{color:var(--top);font-style:normal}
+  nav .links{margin-left:auto;display:flex;gap:22px;font-size:13.5px}
+  nav .links a{color:var(--sub);text-decoration:none}
+  nav .links a:hover{color:var(--text)}
+  @media(max-width:700px){nav .links{display:none}}
+
+  /* ---------- hero ---------- */
+  header{position:relative;text-align:center;padding:88px 0 70px;overflow:hidden}
+  .sky{position:absolute;inset:0;z-index:-1;
+       background:radial-gradient(1000px 500px at 50% -10%, rgba(123,63,228,.30), transparent 60%),
+                  linear-gradient(180deg,#050A1E 0%, #0B1440 60%, #16206B 120%)}
+  .star{position:absolute;background:#fff;border-radius:50%;animation:tw 3.4s infinite ease-in-out}
+  @keyframes tw{0%,100%{opacity:.25}50%{opacity:1}}
+  .glow{position:absolute;width:520px;height:520px;border-radius:50%;
+        background:conic-gradient(from 180deg at 50% 50%, rgba(228,51,140,.20), rgba(123,63,228,.20), rgba(228,51,140,.20));
+        filter:blur(90px);z-index:-1;top:-120px;left:50%;transform:translateX(-50%)}
+  header img{width:150px;height:150px;margin-bottom:22px;filter:drop-shadow(0 18px 40px rgba(228,51,140,.35))}
+  h1{font-size:clamp(30px,5.6vw,52px);font-weight:800;letter-spacing:-.5px}
+  h1 .grad{background:linear-gradient(90deg,var(--pink),var(--purple));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .tagline{color:#c9c9dd;font-size:clamp(15px,2.4vw,19px);margin:14px auto 0;max-width:640px}
+  .hero-actions{margin-top:30px;display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+  .hero-note{margin-top:18px;color:var(--sub);font-size:13px}
+  .badges{margin-top:22px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:#11111d;border:1px solid var(--line);border-radius:8px;padding:6px 11px;font-size:12px;color:#d6d6e6;text-decoration:none;transition:.15s}
+  .badge:hover{border-color:var(--pink);color:#fff}
+  .badge b{color:var(--top)}
+
+  /* ---------- sections ---------- */
+  section{padding:64px 0}
+  section h2{font-size:clamp(22px,3.5vw,30px);text-align:center;margin-bottom:10px;font-weight:800}
+  .sub-title{text-align:center;color:var(--sub);margin-bottom:38px;font-size:15px}
+  .center{text-align:center}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px;transition:.2s}
+  .card:hover{transform:translateY(-3px);border-color:var(--magenta);box-shadow:0 10px 30px rgba(123,63,228,.18)}
+  .card .ic{font-size:27px;margin-bottom:10px}
+  .card h3{font-size:15.5px;margin-bottom:6px}
+  .card p{color:var(--sub);font-size:13.5px;line-height:1.55}
+
+  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;max-width:960px;margin:0 auto}
+  .step{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:20px;position:relative}
+  .step::before{content:attr(data-n);position:absolute;top:-14px;left:18px;background:linear-gradient(135deg,var(--pink),var(--purple));color:#fff;font-weight:700;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px}
+  .step h3{font-size:14.5px;margin:14px 0 5px}
+  .step p{color:var(--sub);font-size:13px}
+
+  table{width:100%;border-collapse:collapse;max-width:760px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14px}
+  th,td{padding:12px 16px;border-bottom:1px solid var(--line)}
+  th{background:var(--surface2);text-align:left}
+  td:last-child{color:var(--sub)}
+  tr:hover td{background:rgba(228,51,140,.06)}
+
+  /* ---------- faq ---------- */
+  details{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-bottom:10px;padding:0 18px;max-width:820px;margin-left:auto;margin-right:auto}
+  details[open]{border-color:var(--magenta)}
+  summary{font-weight:600;cursor:pointer;padding:15px 0;list-style:none}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"＋";float:right;color:var(--top);font-weight:700}
+  details[open] summary::after{content:"－"}
+  details p{padding:0 0 16px;color:var(--sub);font-size:14px}
+
+  /* ---------- author ---------- */
+  .author{background:linear-gradient(180deg,#050A1E,#0B1440 85%,#16206B);border-radius:18px;padding:40px 30px;display:flex;gap:28px;align-items:center;flex-wrap:wrap;justify-content:center;border:1px solid #22306a}
+  .author img{width:96px;height:96px;border-radius:50%;border:3px solid var(--pink)}
+  .author .info{max-width:560px}
+  .author h3{font-size:20px}
+  .author h3 span{color:var(--top)}
+  .author p{color:#c9d4ff;font-size:14px;margin-top:8px}
+
+  footer{border-top:1px solid var(--line);padding:34px 0;text-align:center;color:var(--sub);font-size:13.5px}
+  footer a{color:var(--top);text-decoration:none}
+  footer .links{margin-top:8px;display:flex;gap:18px;justify-content:center;flex-wrap:wrap}
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <img src="assets/logo.png" alt="WebP Converter Pro logo">
+  <div class="name">WebP Converter <em>Pro</em></div>
+  <div class="links">
+    <a href="#features">Features</a>
+    <a href="#how">How it works</a>
+    <a href="#download">Download</a>
+    <a href="#faq">FAQ</a>
+    <a href="https://github.com/pinkythegawd/webp-converter-pro">GitHub</a>
+  </div>
+</div></nav>
+
+<header id="top">
+  <div class="glow"></div>
+  <div class="sky"></div>
+  <div class="wrap">
+    <img src="assets/logo.png" alt="App logo">
+    <h1>WebP Converter <span class="grad">Pro</span></h1>
+    <p class="tagline"><b>Fast, free, offline</b> .webp → .png / .jpg conversion — with a modern Windows 11-style UI, batch drag-and-drop, and a Windows 8-inspired startup chime.</p>
+    <div class="hero-actions">
+      <a class="btn btn-grad btn-icon" href="https://github.com/pinkythegawd/webp-converter-pro/releases/latest">⬇ Download for Windows</a>
+      <a class="btn btn-ghost btn-icon" href="https://github.com/pinkythegawd/webp-converter-pro">★ View on GitHub</a>
+    </div>
+    <p class="hero-note">Standalone .exe · no Python needed · works fully offline</p>
+    <div class="badges">
+      <a class="badge" href="https://github.com/pinkythegawd/webp-converter-pro/blob/main/LICENSE">💚 <b>MIT</b>&nbsp;Open Source</a>
+      <a class="badge" href="#top">🖥 <b>Windows</b>&nbsp;10/11</a>
+      <a class="badge" href="#top">🐍 <b>Python</b>&nbsp;3.10+</a>
+      <a class="badge" href="https://github.com/pinkythegawd/webp-converter-pro/releases/latest">📦 <b>v1.1.1</b>&nbsp;Latest Release</a>
+      <a class="badge" href="https://github.com/pinkythegawd">Author: <b>pinkythegawd | MikePinku</b></a>
+    </div>
+  </div>
+</header>
+
+<script>
+  // sprinkle the welcome-night sky with twinkling stars
+  (function(){
+    const sky=document.querySelector(".sky"),w=window.innerWidth,h=document.body.scrollHeight||1000;
+    for(let i=0;i<120;i++){
+      const s=document.createElement("div");
+      s.className="star";
+      const size=Math.random()*2+0.8;
+      s.style.width=s.style.height=size+"px";
+      s.style.left=(Math.random()*100)+"%";
+      s.style.top=(Math.random()*700)+"px";
+      s.style.animationDelay=(Math.random()*3)+"s";
+      s.style.animationDuration=(2.5+Math.random()*2.5)+"s";
+      sky.appendChild(s);
+    }
+  })();
+</script>
+
+<section id="download"><div class="wrap center">
+  <h2>📥 Download</h2>
+  <p class="sub-title">No installer needed — a single, portable .exe. Also available as a Windows installer.</p>
+  <div class="hero-actions">
+    <a class="btn btn-grad" href="https://github.com/pinkythegawd/webp-converter-pro/releases/latest">⬇ Portable .exe (recommended)</a>
+    <a class="btn btn-ghost" href="https://github.com/pinkythegawd/webp-converter-pro/releases/latest">🧩 Installer (Setup.exe)</a>
+    <a class="btn btn-ghost" href="https://github.com/pinkythegawd/webp-converter-pro/releases/latest">💼 MSI (enterprise)</a>
+  </div>
+</div></section>
+
+<section id="features" style="padding-top:20px"><div class="wrap">
+  <h2>✨ Features</h2>
+  <p class="sub-title">Everything a converter should be — plus the things it shouldn't: no ads, no watermarks, no internet.</p>
+  <div class="grid">
+    <div class="card"><div class="ic">🖱</div><h3>Drag &amp; Drop + Paste</h3><p>Drop .webp files or whole folders from Explorer — or just <b>Ctrl+V paste</b> an image straight from your clipboard.</p></div>
+    <div class="card"><div class="ic">⚡</div><h3>Batch &amp; Background Thread</h3><p>Convert hundreds of images at once while the UI stays silky-smooth with an animated gradient progress bar.</p></div>
+    <div class="card"><div class="ic">🧊</div><h3>Smart JPG Transparency</h3><p>Transparent .webp backgrounds get flattened onto a color you pick — no more ugly black boxes in your JPEGs.</p></div>
+    <div class="card"><div class="ic">📋</div><h3>Saved Presets</h3><p>One-click setups like <b>Web JPG 85%</b> or <b>Lossless PNG</b> — save your own and apply instantly.</p></div>
+    <div class="card"><div class="ic">📐</div><h3>Resize While Converting</h3><p>Scale by percentage or exact pixels with aspect-ratio locking.</p></div>
+    <div class="card"><div class="ic">🎞</div><h3>Animated WebP → GIF</h3><p>Take the first frame, extract any frame number, or export the whole animation as a .gif.</p></div>
+    <div class="card"><div class="ic">🗑</div><h3>Recycle-Bin Cleanup</h3><p>Optionally send the original .webp to the Windows Recycle Bin after a successful conversion (recoverable, never permanent).</p></div>
+    <div class="card"><div class="ic">🧬</div><h3>EXIF / GPS Stripper</h3><p>Privacy toggle — camera info and GPS coordinates are stripped from every output.</p></div>
+    <div class="card"><div class="ic">🔔</div><h3>System Tray + Watch Folder</h3><p>Minimize to tray and let the app auto-convert new .webp files dropped into a watched folder.</p></div>
+    <div class="card"><div class="ic">🖼</div><h3>Before / After Compare</h3><p>Live side-by-side slider showing the real byte-size difference before you commit.</p></div>
+    <div class="card"><div class="ic">🌐</div><h3>English &amp; Français</h3><p>Bilingual at the switch of a combobox.</p></div>
+    <div class="card"><div class="ic">🎨</div><h3>6 Accent Colors</h3><p>MikePinku pink, Windows Blue, Teal, Sunset, Forest, Deep Violet — plus Dark &amp; Light themes.</p></div>
+  </div>
+</div></section>
+
+<section id="how"><div class="wrap">
+  <h2>🚀 How it works</h2>
+  <p class="sub-title">Three steps. That's it.</p>
+  <div class="steps">
+    <div class="step" data-n="1"><h3>Launch &amp; drop</h3><p>Run the .exe, drag your .webp files onto the glowing drop zone (or press Ctrl+V).</p></div>
+    <div class="step" data-n="2"><h3>Pick your output</h3><p>Choose <b>PNG</b> (lossless, keeps transparency) or <b>JPG</b> (quality slider + background color), optional resize or EXIF strip.</p></div>
+    <div class="step" data-n="3"><h3>Convert &amp; open</h3><p>Click <b>Convert Now</b>, watch the progress, and use <b>Open Output Folder</b> to see your results.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>🔒 Your privacy, guaranteed</h2>
+  <p class="sub-title">Reasons your images never leave your machine.</p>
+  <div class="grid">
+    <div class="card"><div class="ic">🌐</div><h3>100% Offline</h3><p>Zero network access. Nothing is uploaded, nothing is tracked.</p></div>
+    <div class="card"><div class="ic">📣</div><h3>No Ads, No Watermarks</h3><p>Truly free forever. MIT-licensed, no "premium" tiers.</p></div>
+    <div class="card"><div class="ic">🔓</div><h3>Open Source</h3><p>Read, modify, contribute — the entire codebase is on GitHub.</p></div>
+  </div>
+</div></section>
+
+<section id="faq"><div class="wrap">
+  <h2>❓ FAQ</h2>
+  <p class="sub-title">Everything users ask before they start.</p>
+  <details open><summary>Is it really 100% free and open-source?</summary>
+    <p>Yes. 100%. WebP Converter Pro is released under the MIT License — free for personal <i>and</i> commercial use, with no ads, no watermarks, no subscriptions, and no "pro" upsell.</p></details>
+  <details><summary>Does it require an internet connection?</summary>
+    <p>No — and none of your images are ever uploaded anywhere. The app works entirely offline on your machine.</p></details>
+  <details><summary>Can I convert hundreds of .webp images at once?</summary>
+    <p>Absolutely. Drop in whole folders with optional subfolder recursion. Each file converts on a background thread and never blocks the UI.</p></details>
+  <details><summary>Does converting .webp → .png keep transparency?</summary>
+    <p>Yes — PNG output is lossless and preserves the alpha channel.</p></details>
+  <details><summary>What about transparent backgrounds in .jpg?</summary>
+    <p>JPG has no alpha channel, so transparent areas are flattened onto white (or any color you choose with the built-in color picker).</p></details>
+  <details><summary>How do I mute the startup chime?</summary>
+    <p>Settings → untick "Play the Windows 8-style startup chime on launch." The setting is saved to config.json.</p></details>
+  <details><summary>Windows SmartScreen showed a warning — is it safe?</summary>
+    <p>Yes. Code-signing certificates cost money that free open-source projects don't usually have. SmartScreen shows this warning for any unsigned .exe — click <i>More info → Run anyway</i>. You can always build it yourself from source.</p></details>
+  <details><summary>Can I contribute or report a bug?</summary>
+    <p>Please do! Open an <a href="https://github.com/pinkythegawd/webp-converter-pro/issues">Issue</a> or fork &amp; pull-request. Every contribution is welcome.</p></details>
+</div></section>
+
+<section id="who"><div class="wrap">
+  <div class="author">
+    <img src="https://avatars.githubusercontent.com/u/76861567?v=4" alt="pinkythegawd avatar" loading="lazy">
+    <div class="info">
+      <h3>💗 Who is <span>MikePinku</span>?</h3>
+      <p><b>pinkythegawd</b> — known online as <b>MikePinku</b> — is a software engineer and open-source creator who builds practical desktop utilities, creative tech projects, and community tools. Everything he releases is 100% free: no ads, no watermarks, no data collection, no locked features.</p>
+      <p style="margin-top:14px">
+        <a class="btn btn-ghost btn-icon" href="https://github.com/pinkythegawd">🔗 GitHub Profile</a>
+        <a class="btn btn-grad btn-icon" href="https://github.com/pinkythegawd/webp-converter-pro">⭐ Project Repository</a>
+      </p>
+    </div>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <div>Program made with 💗 by <a href="https://github.com/pinkythegawd">pinkythegawd (MikePinku)</a> · MIT License · v1.1.1</div>
+  <div class="links">
+    <a href="https://github.com/pinkythegawd/webp-converter-pro">GitHub Repo</a> ·
+    <a href="https://github.com/pinkythegawd/webp-converter-pro/issues">Issues</a> ·
+    <a href="https://github.com/pinkythegawd/webp-converter-pro/releases">Releases</a> ·
+    <a href="#top">Back to top ↑</a>
+  </div>
+</div></footer>
+
+<script>
+  // Slight hero glow matching brand
+  (function(){
+    let t=0;
+    const g=document.querySelector(".glow");
+    if(!g)return;
+    setInterval(()=>{
+      t+=0.02;
+      g.style.transform=`translateX(-50%) rotate(${Math.sin(t)*8}deg) scale(${1+Math.sin(t*1.7)*0.04})`;
+    },60);
+  })();
+</script>
+</body>
+</html>
