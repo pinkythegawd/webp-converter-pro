@@ -1,7 +1,7 @@
 """Fluent-inspired QSS (dark/light) with switchable accent schemes."""
 
 APP_NAME = "WebP Converter Pro"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
 APP_TAGLINE = "Fast, free, offline .webp → .png / .jpg conversion"
 AUTHOR_LINE = "Program made by pinkythegawd (MikePinku)"
 GITHUB_PROFILE = "https://github.com/pinkythegawd"

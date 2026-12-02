@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 
 # Make project root importable regardless of the working directory.
 PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -66,10 +67,38 @@ def convert_cli(args: list[str]) -> None:
         print(f"Conversion failed: {exc}")
 
 
-def main() -> None:
-    from PyQt6.QtWidgets import QApplication
+def setup_crash_logging() -> str:
+    """Write native + Python faults to a log so packaged-exe crashes are diagnosable."""
+    import faulthandler
+    import tempfile
+    import time
+    try:
+        log_dir = os.path.join(tempfile.gettempdir(), "WebPConverterPro")
+        os.makedirs(log_dir, exist_ok=True)
+        log_path = os.path.join(log_dir, "crash.log")
+        log_file = open(log_path, "a", encoding="utf-8", buffering=1)
+        faulthandler.enable(file=log_file)
 
+        import traceback
+        def _hook(t, v, tb):
+            try:
+                log_file.write("\n\n=== " + time.strftime("%Y-%m-%d %H:%M:%S") + " ===\n")
+                log_file.write("".join(traceback.format_exception(t, v, tb)))
+            except Exception:
+                pass
+        sys.excepthook = _hook
+        return log_path
+    except Exception:
+        return ""
+
+
+def main() -> None:
+    from PyQt6.QtWidgets import QApplication, QMessageBox
+
+    setup_crash_logging()
     ensure_windows_taskbar_icon()
+    window = None
+
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setOrganizationName("pinkythegawd")
@@ -86,10 +115,32 @@ def main() -> None:
 
     apply_theme(app, config.get("theme"), config)
 
-    window = MainWindow(config, icon_path)
-    window.show()
-
-    sys.exit(app.exec())
+    rc = 0
+    try:
+        window = MainWindow(config, icon_path)
+        window.show()
+        rc = app.exec()
+    except Exception:
+        import traceback
+        from PyQt6.QtWidgets import QMessageBox
+        try:
+            QMessageBox.critical(
+                None, f"{APP_NAME} - Unexpected error",
+                "Something went wrong and WebP Converter Pro has to close." + chr(10)
+                + "Details were logged to crash.log in the app folder (or %TEMP%)" + chr(10) + chr(10)
+                + "Click OK to view the technical details.",
+                QMessageBox.StandardButton.Ok)
+            print("".join(traceback.format_exc()))
+        except Exception:
+            pass
+        raise
+    finally:
+        try:
+            if window is not None:
+                window.close()
+        except Exception:
+            pass
+    return rc
 
 
 if __name__ == "__main__":

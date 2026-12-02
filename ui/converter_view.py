@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import (
 from core import converter as conv
 from core.config import ConfigManager
 from core.i18n import tr
-from core.sound import play_complete_sound
+from core.sound import play_complete_sound, asset_path
 from ui.preview_compare import CompareDialog
 
 STATUS_TEXT = {"pending": "○ Pending", "converting": "◐ Converting…",
@@ -40,6 +40,8 @@ class WorkerSignals(QObject):
     status = pyqtSignal(int, str)
     progress = pyqtSignal(int, int)
     finished = pyqtSignal(int, int, list, list)
+    clip_msg = pyqtSignal(str)
+    clip_result = pyqtSignal(str, int, int)
 
 
 class DropZone(QWidget):
@@ -98,6 +100,8 @@ class ConverterView(QWidget):
         self._signals.status.connect(self._apply_status)
         self._signals.progress.connect(self._apply_progress)
         self._signals.finished.connect(self._apply_finished)
+        self._signals.clip_msg.connect(self._log)
+        self._signals.clip_result.connect(self._apply_clip_result)
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -352,6 +356,10 @@ class ConverterView(QWidget):
         self._progress.setVisible(False)
 
     # ------------------------------------------------------------ helpers
+    def _apply_clip_result(self, message: str, in_size: int, out_size: int) -> None:
+        self._log(message)
+        self._record_stats(in_size, out_size)
+
     def _log(self, text: str) -> None:
         self._console.appendPlainText(f"[{QTime.currentTime().toString('HH:mm:ss')}] {text}")
         sb = self._console.verticalScrollBar()
@@ -489,12 +497,9 @@ class ConverterView(QWidget):
             try:
                 note = conv.convert_file(path, out_path, fmt, quality, flatten,
                                          exif_strip=bool(cfg.get("exif_strip")), resize=resize)
-                QTimer.singleShot(0, lambda: widget._log(f"Pasted image converted → {out_path} {note}"))
-                in_size = os.path.getsize(path)
-                out_size = os.path.getsize(out_path)
-                QTimer.singleShot(0, lambda: widget._record_stats(in_size, out_size))
+                widget._signals.clip_result.emit(f"Pasted image converted → {out_path} {note}", in_size, out_size)
             except Exception as exc:  # noqa: BLE001
-                QTimer.singleShot(0, lambda: widget._log(f"Paste conversion failed: {exc}"))
+                widget._signals.clip_msg.emit(f"Paste conversion failed: {exc}")
             finally:
                 if cleanup:
                     try: os.remove(path)
@@ -726,8 +731,11 @@ class ConverterView(QWidget):
             if rec.get("ok"):
                 self._record_stats(int(rec.get("in", 0)), int(rec.get("out", 0)),
                                    filename=rec.get("file", ""), out=rec.get("output", ""))
-        play_complete_sound(os.path.join("assets", "complete.wav"),
-                            enabled=bool(self._config.get("sound_complete")))
+        try:
+            play_complete_sound(asset_path(os.path.join("assets", "complete.wav")),
+                                enabled=bool(self._config.get("sound_complete")))
+        except Exception:
+            pass
 
     def _record_stats(self, bytes_in: int, bytes_out: int, filename: str = "", out: str = "") -> None:
         stats = dict(self._config.get("stats") or {})

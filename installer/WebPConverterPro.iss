@@ -8,7 +8,7 @@
 
 #define MyAppName "WebP Converter Pro"
 #define MyCliName "webp-converter-pro"
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "1.1.1"
 #define MyAppPublisher "pinkythegawd (MikePinku)"
 #define MyAppURL "https://github.com/pinkythegawd/webp-converter-pro"
 #define MyAppExeName "WebPConverterPro.exe"
