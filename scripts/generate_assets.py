@@ -307,9 +307,55 @@ def save_startup_sound() -> None:
     print("startup.wav (~2.6 s chime) written to", path)
 
 
+
+
+def make_complete_ding() -> list[float]:
+    """Subtle two-note 'conversion complete' ding (~0.9 s, very quiet)."""
+    duration = 0.9
+    n = int(SAMPLE_RATE * duration)
+    mix = [0.0] * n
+    voices = [
+        # (freq, start, dur, amp)
+        (880.00, 0.000, 0.65, 0.16),   # A5
+        (1174.66, 0.090, 0.70, 0.13),  # D6
+        (1318.51, 0.180, 0.60, 0.10),  # E6
+    ]
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        s = 0.0
+        for freq, start, dur, amp in voices:
+            if start <= t <= start + dur:
+                env = min((t - start) / 0.006, 1.0) * math.exp(-3.6 * (t - start) / dur)
+                s += amp * env * (
+                    math.sin(2 * math.pi * freq * (t - start))
+                    + 0.3 * math.sin(2 * math.pi * freq * 2.005 * (t - start)))
+        mix[i] = s
+    fade = int(SAMPLE_RATE * 0.25)
+    for i in range(fade):
+        k = i / fade
+        mix[n - fade + i] *= (1 - k) * (1 - k)
+    peak = max(abs(x) for x in mix) or 1.0
+    if peak > 0.5:
+        mix = [x * 0.5 / peak for x in mix]
+    return mix
+
+
+def save_complete_sound() -> None:
+    mix = make_complete_ding()
+    path = os.path.join(ASSETS_DIR, "complete.wav")
+    with wave.open(path, "wb") as wf:
+        wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(SAMPLE_RATE)
+        frames = bytearray()
+        for sample in mix:
+            frames.extend(struct.pack("<h", int(max(-1.0, min(1.0, sample)) * 32767)))
+        wf.writeframes(bytes(frames))
+    print("complete.wav (~0.9 s ding) written to", path)
+
+
 def main() -> None:
     save_logo()
     save_startup_sound()
+    save_complete_sound()
     print("All assets generated successfully — zero copyright issues, "
           "everything drawn and synthesized from scratch.")
 

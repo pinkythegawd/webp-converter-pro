@@ -40,6 +40,32 @@ def ensure_windows_taskbar_icon() -> None:
         pass  # Non-Windows or older shell — the default icon remains fine.
 
 
+def convert_cli(args: list[str]) -> None:
+    """Headless converter mode used by the Explorer right-click integration:
+    `WebPConverterPro.exe convert <file.webp> [png|jpg]`"""
+    if len(args) < 2:
+        print("Usage: WebPConverterPro.exe convert <file.webp> [png|jpg]")
+        return
+    source, fmt_arg = args[0], (args[1] if len(args) > 1 else "png")
+    fmt = "jpg" if fmt_arg.lower() == "jpg" else "png"
+    from core import converter as conv
+    cfg = ConfigManager(PROJECT_ROOT)
+    base_dir = os.path.dirname(source) if cfg.get("same_folder") else (cfg.get("output_dir") or os.path.dirname(source))
+    os.makedirs(base_dir, exist_ok=True)
+    base = os.path.splitext(os.path.basename(source))[0]
+    out_path = os.path.join(base_dir, f"{base}.{fmt}")
+    if cfg.get("overwrite_protection"):
+        out_path = conv.unique_destination(out_path)
+    try:
+        note = conv.convert_file(source, out_path, fmt,
+                                 int(cfg.get("jpg_quality") or 92),
+                                 conv.hex_to_rgb(cfg.get("flatten_background") or "#FFFFFF"),
+                                 exif_strip=bool(cfg.get("exif_strip")))
+        print(f"Converted → {out_path} {note}")
+    except Exception as exc:
+        print(f"Conversion failed: {exc}")
+
+
 def main() -> None:
     from PyQt6.QtWidgets import QApplication
 
@@ -58,7 +84,7 @@ def main() -> None:
     # Startup sound: respects the mute preference, plays asynchronously on Windows.
     play_startup_sound(resource_path(os.path.join("assets", "startup.wav")), muted=config.get("sound_muted"))
 
-    apply_theme(app, config.get("theme"))
+    apply_theme(app, config.get("theme"), config)
 
     window = MainWindow(config, icon_path)
     window.show()
@@ -67,4 +93,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    # Right-click context-menu invocation: [script, "convert", <file.webp>, <fmt>]
+    if len(sys.argv) >= 2 and sys.argv[1] == "convert":
+        convert_cli(sys.argv[2:])
+    else:
+        sys.exit(main())

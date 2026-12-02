@@ -9,7 +9,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-E4338C?style=for-the-badge&logo=platinum&logoColor=white)](https://github.com/pinkythegawd/webp-converter-pro/blob/main/LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-7B3FE4?style=for-the-badge&logo=windows95&logoColor=white)](https://github.com/pinkythegawd/webp-converter-pro)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![GitHub Release](https://img.shields.io/badge/Release-v1.0.0-8A2BE2?style=for-the-badge&logo=github)](https://github.com/pinkythegawd/webp-converter-pro/releases/latest)
+[![GitHub Release](https://img.shields.io/badge/Release-v1.1.0-8A2BE2?style=for-the-badge&logo=github)](https://github.com/pinkythegawd/webp-converter-pro/releases/latest)
 [![GitHub Stars](https://img.shields.io/github/stars/pinkythegawd/webp-converter-pro?style=for-the-badge&logo=github&color=E4338C)](https://github.com/pinkythegawd/webp-converter-pro/stargazers)
 [![GitHub Forks](https://img.shields.io/github/forks/pinkythegawd/webp-converter-pro?style=for-the-badge&logo=github&color=7B3FE4)](https://github.com/pinkythegawd/webp-converter-pro/network/members)
 [![Author](https://img.shields.io/badge/Made%20by-pinkythegawd%20%7C%20MikePinku-FF69B4?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/pinkythegawd)
@@ -44,6 +44,22 @@ And because it's made by **[pinkythegawd (MikePinku)](https://github.com/pinkyth
 - 🔊 **Windows 8-style startup chime** — a synthesized major-seventh/add9 bell chord (≈2.6 s), played asynchronously non-blocking, and fully **mutable** in Settings (persisted too).
 - 💾 **Everything remembered** — theme, sound preference, default format, JPG quality, background color, output folder and all toggles are saved to `config.json`.
 - 🔒 **100% private & offline** — your images never leave your computer. No network access, no analytics.
+
+- 📋 **Live presets** — save setups like *"Web JPG 85% + 1200px"* or *"Lossless PNG"* and apply them in one click.
+- 🖱️ **Clipboard paste (Ctrl+V)** — paste any image from your clipboard and convert instantly, no temp files needed.
+- 🔄 **Recycle-bin cleanup** — optionally send original .webp files to the Windows Recycle Bin (recoverable!) after conversion.
+- 🧬 **EXIF / GPS metadata stripper** — a privacy toggle that removes camera info and GPS coordinates from every output.
+- 🎚️ **Resize while converting** — scale by percentage or exact dimensions (aspect-locked by default).
+- 🎞️ **Animated WebP controls** — keep the first frame, extract any frame number, or export the full animation as a `.gif`.
+- 🌇 **System tray mode + Watch Folder** — minimize to tray and let the app auto-convert new .webp files that land in a chosen folder.
+- 🖱️ **Explorer right-click menu** — optional "Convert to PNG / JPG" on .webp files, straight from Explorer.
+- 🎨 **6 accent color schemes** — stay MikePinku, or switch to Windows Blue, Teal, Sunset, Forest, or Deep Violet.
+- 🌐 **Bilingual — English & French** — one-click language switch in Settings (persisted).
+- 🐍 **Before/After Compare slider** — preview original vs converted side-by-side with the exact byte-size difference before you commit.
+- 📊 **Stats & history dashboard** — total files converted, total disk space used, and a 100-entry conversion history log.
+- 🔔 **Sound controls** — the famous Windows 8 startup chime *and* a subtle "conversion complete" ding — both toggleable.
+- 🚁 **Professional installer packaging** — classic Inno Setup `Setup.exe` wizard *and* native WiX `.msi` for enterprise silent installs.
+
 - 📦 **Standalone `.exe`** — built with PyInstaller, all assets embedded, running portably without installing Python.
 
 ---

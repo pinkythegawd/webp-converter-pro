@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ============================================================
+  WebP Converter Pro — WiX Toolset v3 configuration
+  Builds:  WebPConverterPro-v1.1.0.msi  (native Windows Installer)
+  ============================================================
+  Requires: WiX Toolset v3.11 (http://wixtoolset.org) — candle.exe, light.exe
+
+  Build:
+    candle.exe -arch x64 -o WebPConverterPro.wixobj WebPConverterPro.wxs \
+           -dVersion=1.1.0
+    light.exe -ext WixUIExtension -out ..\dist\releases\WebPConverterPro-v1.1.0.msi \
+           WebPConverterPro.wixobj
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product
+      Id="6C9B52F4-8F5A-48F1-9B61-5516C5AC8E1F"
+      Name="WebP Converter Pro"
+      Language="1033"
+      Version="$(var.Version)"
+      Manufacturer="pinkythegawd (MikePinku)"
+      UpgradeCode="D9D4A385-9AAE-43AD-97CE-1F9B7B4A7A3F">
+
+    <!-- MSI package with MajorUpgrade: clean install/uninstall/upgrade -->
+    <Package InstallerVersion="200" Compressed="yes" InstallScope="perMachine"
+             Description="WebP Converter Pro — Secure, offline .webp → .png / .jpg converter"
+             Comments="MIT licensed, made by pinkythegawd (MikePinku)"/>
+    <MajorUpgrade DowngradeErrorMessage="A newer version is already installed."
+                  AllowSameVersionUpgrades="yes"/>
+    <MediaTemplate EmbedCab="yes"/>
+    <UI><UIRef Id="WixUI_Advanced"/><Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR"/></UI>
+    <Icon Id="WebPConverterProIco.exe" SourceFile="../assets/favicon.ico"/>
+    <Property Id="ARPPRODUCTICON" Value="WebPConverterProIco.exe"/>
+    <Property Id="ARPHELPLINK" Value="https://github.com/pinkythegawd/webp-converter-pro"/>
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/pinkythegawd/webp-converter-pro"/>
+    <Property Id="ARPNOREPAIR" Value="1"/>
+    <Launch Condition="Installed OR VersionNT &gt;= 601"
+            Message="Windows 10 or 11 required."/>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLDIR" Name="WebP Converter Pro">
+          <Component Id="MainExe" Guid="9AA28FE5-25D3-4B54-A1C7-23ABD5C421A9">
+            <File Id="WebPConverterProExe" Name="WebPConverterPro.exe"
+                  Source="..\dist\WebPConverterPro.exe" KeyPath="yes"/>
+            <!-- Desktop shortcut -->
+            <Shortcut Id="DesktopShortcut" Name="WebP Converter Pro"
+                      Directory="DesktopFolder" WorkingDirectory="INSTALLDIR"
+                      Icon="WebPConverterProIco.exe" Advertise="no"/>
+            <!-- Start Menu shortcut -->
+            <Shortcut Id="StartMenuShortcut" Name="WebP Converter Pro"
+                      Directory="ProgramMenuFolder" WorkingDirectory="INSTALLDIR"
+                      Icon="WebPConverterProIco.exe" Advertise="no"/>
+          </Component>
+          <Component Id="Readme" Guid="E1B7FB87-0FBA-43AC-846B-6C9E5D7AB712">
+            <File Id="ReadmeMd" Name="README.md" Source="..\README.md" KeyPath="yes"/>
+          </Component>
+          <Component Id="License" Guid="2F076FE2-C6E7-42B0-84F3-1D8D9E9C9A2E">
+            <File Id="LicenseMd" Name="LICENSE" Source="..\LICENSE" KeyPath="yes"/>
+          </Component>
+          <!-- Optional Explorer right-click "Convert to PNG / JPG" -->
+          <Component Id="ContextMenu" Guid="3A81BE77-9371-48F2-B045-93B93CFFE862">
+            <RegistryKey Root="HKCU"
+                         Key="Software\Classes\SystemFileAssociations\.webp\shell\WebPConverterPro\ConvertToPNG"
+                         ForceDeleteOnUninstall="yes">
+              <RegistryValue Type="string" Name="@"
+                             Value="Convert to PNG" KeyPath="yes"/>
+              <RegistryKey Key="command"
+                           ForceDeleteOnUninstall="yes">
+                <RegistryValue Type="string" Name="@"
+                               Value='"[INSTALLDIR]WebPConverterPro.exe" "convert" "%1" png' KeyPath="yes"/>
+              </RegistryKey>
+            </RegistryKey>
+            <RegistryKey Root="HKCU"
+                         Key="Software\Classes\SystemFileAssociations\.webp\shell\WebPConverterPro\ConvertToJPG"
+                         ForceDeleteOnUninstall="yes">
+              <RegistryValue Type="string" Name="@"
+                             Value="Convert to JPG" KeyPath="yes"/>
+              <RegistryKey Key="command"
+                           ForceDeleteOnUninstall="yes">
+                <RegistryValue Type="string" Name="@"
+                               Value='"[INSTALLDIR]WebPConverterPro.exe" "convert" "%1" jpg' KeyPath="yes"/>
+              </RegistryKey>
+            </RegistryKey>
+            <Condition>CONTEXTMENU</Condition>
+          </Component>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder"/>
+      <Directory Id="DesktopFolder"/>
+    </Directory>
+
+    <Feature Id="MainApplication" Title="WebP Converter Pro"
+             Description="Core converter application"
+             Level="1" Absent="disallow" AllowAdvertise="no">
+      <ComponentRef Id="MainExe"/>
+      <ComponentRef Id="Readme"/>
+      <ComponentRef Id="License"/>
+      <ComponentRef Id="ContextMenu"/>
+    </Feature>
+
+    <!-- Optional feature toggle: (from msiexec -D CONTEXTMENU=1) -->
+    <Feature Id="ContextMenuFeature" Title="Explorer Context Menu"
+             Description="Adds Convert to PNG / JPG to the .webp right-click menu"
+             Level="11" Absent="allow" AllowAdvertise="no">
+      <ComponentRef Id="ContextMenu"/>
+    </Feature>
+
+    <SetProperty Id="CONTEXTMENU"
+                 Value="1"
+                 Before="CostFinalize">(UILevel &lt; 2)</SetProperty>
+
+    <!-- Silent/enterprise install: MSI honors /qn automatically; you can also force
+         e.g. msiexec /i WebPConverterPro-v1.1.0.msi /qn CONTEXTMENU=1 INSTALLDIR="C:\Custom" -->
+  </Product>
+</Wix>
