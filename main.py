@@ -29,9 +29,21 @@ def resource_path(relative: str) -> str:
     return os.path.join(base, relative)
 
 
+def ensure_windows_taskbar_icon() -> None:
+    """Give the process an explicit Windows AppUserModelID so the taskbar and
+    program icons come from our .ico instead of the generic Python/runtime icon."""
+    try:
+        import ctypes
+        myappid = "pinkythegawd.WebPConverterPro.1"
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(myappid)
+    except Exception:
+        pass  # Non-Windows or older shell — the default icon remains fine.
+
+
 def main() -> None:
     from PyQt6.QtWidgets import QApplication
 
+    ensure_windows_taskbar_icon()
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setOrganizationName("pinkythegawd")

@@ -1,7 +1,7 @@
 """Fluent-inspired QSS themes (dark default, light optional) for the app."""
 
 APP_NAME = "WebP Converter Pro"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.0.2"
 APP_TAGLINE = "Fast, free, offline .webp → .png / .jpg conversion"
 AUTHOR_LINE = "Program made by pinkythegawd (MikePinku)"
 GITHUB_PROFILE = "https://github.com/pinkythegawd"
@@ -9,7 +9,7 @@ PROJECT_REPO = "https://github.com/pinkythegawd/webp-converter-pro"
 
 DARK_QSS = """
 * {
-    font-family: "Segoe UI Variable", "Segoe UI", sans-serif;
+    font-family: "Segoe UI", "Segoe UI Variable", "Helvetica Neue", Arial, sans-serif;
     font-size: 13px;
     color: #EDEDF2;
     selection-background-color: #B83280;
@@ -116,7 +116,7 @@ QScrollBar:horizontal { height: 0; }
 
 LIGHT_QSS = """
 * {
-    font-family: "Segoe UI Variable", "Segoe UI", sans-serif;
+    font-family: "Segoe UI", "Segoe UI Variable", "Helvetica Neue", Arial, sans-serif;
     font-size: 13px;
     color: #26262E;
     selection-background-color: #E778B5;

@@ -1,4 +1,4 @@
-"""Converter workspace: drop zone, file queue, settings controls, progress bar."""
+"""Converter workspace: drop zone, file queue, live console, progress and banner."""
 
 from __future__ import annotations
 
@@ -6,12 +6,12 @@ import os
 import subprocess
 import time
 
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import Qt, QObject, QTime, pyqtSignal
 from PyQt6.QtGui import QDragEnterEvent, QDropEvent
 from PyQt6.QtWidgets import (
     QCheckBox, QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
-    QLabel, QListWidget, QListWidgetItem, QProgressBar, QPushButton,
-    QScrollArea, QSlider, QSpinBox, QVBoxLayout, QWidget,
+    QLabel, QListWidget, QListWidgetItem, QPlainTextEdit, QProgressBar,
+    QPushButton, QScrollArea, QSlider, QVBoxLayout, QWidget,
 )
 
 from core import converter as conv
@@ -24,6 +24,13 @@ STATUS_TEXT = {
     conv.STATUS_ERROR: "✖ Error",
 }
 
+STATUS_TAGS = {
+    conv.STATUS_PENDING: "+",
+    conv.STATUS_RUNNING: "~",
+    conv.STATUS_DONE: "✓",
+    conv.STATUS_ERROR: "✗",
+}
+
 
 def format_size(num_bytes: int) -> str:
     size = float(num_bytes)
@@ -32,6 +39,20 @@ def format_size(num_bytes: int) -> str:
             return f"{size:.1f} {unit}" if unit != "B" else f"{int(size)} B"
         size /= 1024
     return f"{size:.1f} GB"
+
+
+class WorkerSignals(QObject):
+    """Thread-safe signal bridge.
+
+    Emits from the daemon worker thread are automatically queued into the
+    GUI thread's event loop. This replaces the old QTimer.singleShot
+    marshalling, which never fired from a thread without its own event
+    loop — the cause of the frozen "0%" progress bug in v1.0.0.
+    """
+
+    status = pyqtSignal(int, str)
+    progress = pyqtSignal(int, int)
+    finished = pyqtSignal(int, int, list)
 
 
 class DropZone(QWidget):
@@ -44,10 +65,11 @@ class DropZone(QWidget):
         self.setObjectName("DropZone")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setAcceptDrops(True)
-        self.setMinimumHeight(140)
+        self.setMinimumHeight(150)
 
         column = QVBoxLayout(self)
         column.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        column.setSpacing(6)
         self._title = QLabel("Drop .webp files here")
         self._title.setObjectName("DropTitle")
         self._title.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -89,12 +111,18 @@ class ConverterView(QWidget):
         self._worker: conv.ConversionWorker | None = None
         self._start_time = 0.0
 
+        # Thread-safe bridge from the worker thread into the GUI thread.
+        self._signals = WorkerSignals()
+        self._signals.status.connect(self._apply_status)
+        self._signals.progress.connect(self._apply_progress)
+        self._signals.finished.connect(self._apply_finished)
+
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         inner = QWidget()
         column = QVBoxLayout(inner)
         column.setContentsMargins(28, 24, 28, 24)
-        column.setSpacing(16)
+        column.setSpacing(14)
 
         header = QLabel("Converter")
         header.setObjectName("HeaderTitle")
@@ -120,7 +148,7 @@ class ConverterView(QWidget):
         self._cancel_button = QPushButton("Cancel")
         self._cancel_button.setObjectName("Cancel")
         self._cancel_button.clicked.connect(self._cancel)
-        self._cancel_button.setVisible(False)
+        self._cancel_button.hide()  # only visible while a conversion is running
         self._clear = QPushButton("Clear List")
         self._clear.clicked.connect(self._clear_list)
         for w in (add_files, add_folder):
@@ -204,11 +232,14 @@ class ConverterView(QWidget):
 
         column.addWidget(settings_card)
         self._sync_flatten_visibility()
+        self._output_dir_button.setEnabled(not self._same_folder.isChecked())
 
-        # ------------------------------------------------------------ queue &
+        # ------------------------------------------------------------ queue
         progress_row = QHBoxLayout()
-        queue_title = QLabel("File queue")
+        queue_title = QLabel("File queue  ·  converted files keep the original name "
+                             "(IMG_06822.webp → IMG_06822.png)")
         queue_title.setObjectName("SectionTitle")
+        queue_title.setWordWrap(True)
         progress_row.addWidget(queue_title)
         progress_row.addStretch(1)
         self._progress_label = QLabel("0 files")
@@ -217,6 +248,17 @@ class ConverterView(QWidget):
 
         self._queue = QListWidget()
         column.addWidget(self._queue, 1)
+
+        # ---------------------------------------------------------- console
+        console_title = QLabel("Console")
+        console_title.setObjectName("SectionTitle")
+        column.addWidget(console_title)
+        self._console = QPlainTextEdit()
+        self._console.setReadOnly(True)
+        self._console.setMaximumHeight(120)
+        self._console.setPlaceholderText("Live console — conversion activity appears here…")
+        self._log("Console ready. Add .webp files and click Convert Now.")
+        column.addWidget(self._console)
 
         self._progress = QProgressBar()
         self._progress.setValue(0)
@@ -244,6 +286,11 @@ class ConverterView(QWidget):
         self._refresh_queue_header()
 
     # ------------------------------------------------------------------ helpers
+    def _log(self, text: str) -> None:
+        self._console.appendPlainText(f"[{QTime.currentTime().toString('HH:mm:ss')}] {text}")
+        sb = self._console.verticalScrollBar()
+        sb.setValue(sb.maximum())
+
     def _collect_webp_files(self, paths: list[str]) -> list[str]:
         files: list[str] = []
         for path in paths:
@@ -278,6 +325,7 @@ class ConverterView(QWidget):
             item.setData(Qt.ItemDataRole.UserRole + 1, conv.STATUS_PENDING)
             self._queue.addItem(item)
             added += 1
+            self._log(f"Added {os.path.basename(path)} ({format_size(size)})")
         self._refresh_queue_header()
         if added:
             self._banner.setVisible(False)
@@ -292,6 +340,7 @@ class ConverterView(QWidget):
 
     def _remove_selected(self) -> None:
         for item in self._queue.selectedItems():
+            self._log(f"Removed {os.path.basename(item.data(Qt.ItemDataRole.UserRole))}")
             self._queue.takeItem(self._queue.row(item))
         self._refresh_queue_header()
 
@@ -300,20 +349,12 @@ class ConverterView(QWidget):
             self._worker.cancel()
         self._queue.clear()
         self._refresh_queue_header()
+        self._log("File queue cleared.")
 
     def keyPressEvent(self, event) -> None:  # noqa: N802
         if event.key() == Qt.Key.Key_Delete and self._queue.hasFocus():
             self._remove_selected()
         super().keyPressEvent(event)
-
-    @staticmethod
-    def contextMenuEvent(event) -> None:  # right-click support kept minimal noqa
-        # Right-click on the queue is handled by the Remove action via Delete key,
-        # keeping the UI surface small; a context menu hook is simple to add later.
-        event.ignore()
-
-    def _wire_context_menu(self) -> None:
-        self._queue.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
 
     # ------------------------------------------------------------------ dialogs
     def _browse_files(self) -> None:
@@ -347,7 +388,7 @@ class ConverterView(QWidget):
     def _flatten_changed(self, index: int) -> None:
         value = self._flatten.itemData(index)
         if value == "custom":
-            color = self._pick_color("#FFFFFF")
+            color = self._pick_color()
             if not color:
                 self._flatten.setCurrentIndex(0)
                 return
@@ -356,14 +397,14 @@ class ConverterView(QWidget):
         self._flatten_swatch.setStyleSheet(
             f'background-color: {value}; border-radius: 6px; min-width: 26px; min-height: 18px;')
 
-    def _pick_color(self, default: str) -> str | None:
+    def _pick_color(self) -> str | None:
         from PyQt6.QtWidgets import QColorDialog
         color = QColorDialog.getColor()
         return color.name().upper() if color.isValid() else None
 
     def _same_folder_changed(self, checked: bool) -> None:
         self._config.set("same_folder", checked)
-        self._output_dir_button.setDisabled(checked)
+        self._output_dir_button.setEnabled(not checked)
 
     def _sync_flatten_visibility(self) -> None:
         is_jpg = self._format.currentIndex() == 1
@@ -375,7 +416,8 @@ class ConverterView(QWidget):
     # -------------------------------------------------------------- conversion
     def start_conversion(self) -> None:
         if not self._queue.count():
-            self._show_banner("Add some .webp files first — drag them onto the drop zone.", error=True)
+            self._show_banner("Add some .webp files first — drag them onto the drop zone.",
+                              error=True)
             return
         if self._worker and self._worker.is_alive():
             return
@@ -384,24 +426,27 @@ class ConverterView(QWidget):
         self._progress.setVisible(True)
         self._banner.setVisible(False)
         self._accent.setEnabled(False)
-        self._cancel_button.setVisible(True)
+        self._cancel_button.show()
+        count = self._queue.count()
+        self._log(f"Converting {count} file{'s' if count != 1 else ''}… "
+                  f"format: .{'png' if self._format.currentIndex() == 0 else 'jpg'}")
         self._worker = conv.ConversionWorker(
             files=self._queue_file_paths(),
             config=self._config,
-            on_status=self._on_status,
-            on_progress=self._on_progress,
-            on_finished=self._on_finished,
+            on_status=self._signals.status.emit,
+            on_progress=self._signals.progress.emit,
+            on_finished=self._signals.finished.emit,
         )
         self._worker.start()
 
     def _cancel(self) -> None:
-        if self._worker:
+        if self._worker and self._worker.is_alive():
             self._worker.cancel()
+            self._log("Cancellation requested — stopping after the current file…")
+        else:
+            self._cancel_button.hide()
 
-    def _on_status(self, index: int, status: str) -> None:
-        # Thread-safe: marshal onto the UI thread.
-        QTimer.singleShot(0, lambda: self._apply_status(index, status))
-
+    # These slots run on the GUI thread (signals are queued across threads).
     def _apply_status(self, index: int, status: str) -> None:
         if index >= self._queue.count():
             return
@@ -413,29 +458,29 @@ class ConverterView(QWidget):
             size = format_size(os.path.getsize(path))
         except OSError:
             size = "?"
-        item.setText(f"{name}   ({size})    |    {os.path.dirname(path)}\n    {STATUS_TEXT[status]}")
+        item.setText(f"{name}   ({size})    |    {os.path.dirname(path)}"
+                     f"\n    {STATUS_TEXT[status]}")
+        self._log(f"{STATUS_TAGS[status]} {STATUS_TEXT[status].lstrip('○◐●✖ ').strip()} — {name}")
 
-    def _on_progress(self, done: int, total: int) -> None:
-        def apply() -> None:
-            self._progress.setMaximum(max(total, 1))
-            self._progress.setValue(done)
-            self._progress.setFormat(f"%p%  ({done}/{total})")
-        QTimer.singleShot(0, apply)
+    def _apply_progress(self, done: int, total: int) -> None:
+        self._progress.setMaximum(max(total, 1))
+        self._progress.setValue(done)
+        self._progress.setFormat(f"%p%   ({done}/{total})")
 
-    def _on_finished(self, done: int, errors: int, notes: list[str]) -> None:
-        def apply() -> None:
-            self._accent.setEnabled(True)
-            self._cancel_button.setVisible(False)
-            elapsed = time.perf_counter() - self._start_time
-            seconds = f"{elapsed:.1f}s".replace(".0s", "s")
-            message = f"Converted {done}/{done + errors} files in {seconds}"
-            if errors:
-                message += f"  ·  {errors} error(s)"
-            self._show_banner(message, error=bool(errors), notes=notes)
-            self._progress.setVisible(False)
-            self._last_done = done
-            self._last_errors = errors
-        QTimer.singleShot(0, apply)
+    def _apply_finished(self, done: int, errors: int, notes: list[str]) -> None:
+        self._accent.setEnabled(True)
+        self._cancel_button.hide()
+        elapsed = time.perf_counter() - self._start_time
+        seconds = f"{elapsed:.1f}s".replace(".0s", "s")
+        message = f"Converted {done}/{done + errors} files in {seconds}"
+        if errors:
+            message += f"   ·   {errors} error(s)"
+        self._show_banner(message, error=bool(errors), notes=notes)
+        self._progress.setVisible(False)
+        self._log("Summary: " + message)
+        for note in notes:
+            self._log(note)
+        self._worker = None
 
     def _show_banner(self, message: str, error: bool = False, notes: list[str] | None = None) -> None:
         text = ("⚠ " if error else "✔ ") + message
