@@ -30,13 +30,14 @@ LicenseFile=..\LICENSE
 ; The banner images below fall back to defaults if not generated — run
 ; scripts\generate_installer_images.py once to create these.
 WizardImageFile=.\wizard\installer_banner.bmp
+WizardSmallImageFile=.\wizard\installer_small.bmp
 SetupIconFile=..\assets\favicon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 OutputDir=..\dist\releases
 OutputBaseFilename=WebPConverterPro-Setup-v{#MyAppVersion}
 Compression=lzma2/max
 SolidCompression=yes
-WizardStyle=modern
+WizardStyle=classic
 ArchitecturesAllowed=x64compatible
 PrivilegesRequired=admin
 ChangesAssociations=no
