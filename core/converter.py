@@ -62,11 +62,16 @@ def to_recycle_bin(path: str) -> None:
                     ("fFlags", ctypes.c_ushort), ("fAnyOperationsAborted", wintypes.BOOL),
                     ("hNameMappings", ctypes.c_void_p), ("lpszProgressTitle", wintypes.LPCWSTR)]
     op = SHFILEOPSTRUCTW()
-    op.hwnd = None
     op.wFunc = 3  # FO_DELETE
-    op.pFrom = path + "\x00"
+    # SHFileOperation requires a double-null-terminated list string.
+    buf_dbl = ctypes.create_unicode_buffer(len(path) + 2)
+    buf_dbl.value = path
+    op.pFrom = ctypes.cast(buf_dbl, wintypes.LPCWSTR)
     op.pTo = None
-    op.fFlags = 0x40 | 0x10 | 0x14  # FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT
+    op.fFlags = (0x40  # FOF_ALLOWUNDO
+                 | 0x10  # FOF_NOCONFIRMATION
+                 | 0x4  # FOF_SILENT
+                 | 0x400)  # FOF_NOERRORUI
     ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
 
 
