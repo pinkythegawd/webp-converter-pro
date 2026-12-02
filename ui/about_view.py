@@ -1,16 +1,22 @@
-"""About page: app identity, live GitHub profile card on an animated night sky."""
+"""About page: app identity + live GitHub profile card on an animated night sky.
+
+Profile behavior:
+- Online at launch: the card fetches the latest profile and caches it.
+- Offline at launch: the card shows the most recent cached snapshot.
+- Offline and never fetched: static card, always showing "pinkythegawd".
+"""
 
 from __future__ import annotations
 
 import json
-import os
+import math
 import random
 import threading
 import urllib.request
 import webbrowser
 
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QRectF
-from PyQt6.QtGui import QLinearGradient, QPainter, QColor, QPixmap
+from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QLinearGradient, QPainter, QPixmap
 from PyQt6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget,
 )
@@ -20,14 +26,16 @@ from ui import theme
 
 PROFILE_URL = "https://api.github.com/users/pinkythegawd"
 REPO_URL = "https://api.github.com/users/pinkythegawd/repos?per_page=100"
+GITHUB_HANDLE = "pinkythegawd"  # always displayed, online or offline
+
+
+def profile_cache_save(config: ConfigManager, data: dict) -> None:
+    """Persist the last successfully fetched profile for offline reuse."""
+    config.set("profile_cache", data)
 
 
 class StarSky(QWidget):
-    """Night-sky backdrop: deep blue gradient with twinkling white stars.
-
-    Lightweight painter animation (~60 targets, 30 fps, tiny rects), so it
-    stays smooth without a GPU budget.
-    """
+    """Night-sky backdrop: deep blue gradient with twinkling white stars."""
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -59,23 +67,33 @@ class StarSky(QWidget):
 
         for s in self._stars:
             x, y = s["x"] * w, s["y"] * h
-            twinkle = 0.45 + 0.55 * abs(__import__("math").sin(self._t * s["speed"] + s["phase"]))
+            twinkle = 0.45 + 0.55 * abs(math.sin(self._t * s["speed"] + s["phase"]))
             size = s["size"]
             color = QColor(255, 255, 255, int(255 * twinkle))
-            painter.fillRect(x - size / 2, y - size / 2, size, size, color)
-            # Occasional bright cross-shine on the biggest stars.
-            if s["size"] > 2.2:
-                painter.fillRect(x - size * 2, y - size * 0.1, size * 4, size * 0.2, color)
-                painter.fillRect(x - size * 0.1, y - size * 2, size * 0.2, size * 4, color)
+            xi, yi = int(round(x)), int(round(y))
+            sz = int(size) or 1
+            # NOTE: PyQt6 fillRect overloads take ints; floats raise TypeError,
+            # and an uncaught exception inside paintEvent aborts the process.
+            painter.fillRect(xi - sz // 2, yi - sz // 2, sz, sz, color)
+            if sz > 2:  # bright cross-shine on the biggest stars
+                painter.fillRect(xi - sz * 2, yi, sz * 4, 1, color)
+                painter.fillRect(xi, yi - sz * 2, 1, sz * 4, color)
         painter.end()
+
+
+class ProfileSignals(QObject):
+    """Signals that safely cross the fetch-thread → GUI-thread boundary."""
+    profile = pyqtSignal(dict)
+    avatar = pyqtSignal(bytes)
 
 
 class AboutView(QWidget):
     def __init__(self, config: ConfigManager, main_window) -> None:
         super().__init__()
-        self._signals_class = self._make_signals()
-        self._signals = self._signals_class()
+        self._config = config
+        self._signals = ProfileSignals()
         self._signals.profile.connect(self._apply_profile)
+        self._signals.avatar.connect(self._set_avatar)
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -92,8 +110,7 @@ class AboutView(QWidget):
         column.addWidget(sub)
 
         # ---------------------------------------------- animated star profile
-        sky_card = self._build_sky_card()
-        column.addWidget(sky_card)
+        column.addWidget(self._build_sky_card())
 
         # ------------------------------------------------------------ app card
         card = QFrame()
@@ -124,14 +141,22 @@ class AboutView(QWidget):
             "pinkythegawd — known online as <b>MikePinku</b> — is a software engineer and "
             "open-source creator who builds practical desktop utilities, creative tech "
             "projects, and community tools. Everything he releases is 100% free: no ads, "
-            "no watermarks, no data collection, no locked features. If a tool saves you "
-            "time, it goes back on GitHub for everyone to use, study, and improve.<br><br>"
+            "no watermarks, no data collection, no locked features.<br><br>"
             "This converter was built with the same philosophy: fast, private, offline, "
             "and open — MIT licensed, forever."
             "</div>")
         bio.setWordWrap(True)
         bio.setTextFormat(Qt.TextFormat.RichText)
         card_col.addWidget(bio)
+
+        refresh_note = QLabel(
+            "📡 The profile card refreshes automatically every time the app is opened with "
+            "internet access. When there is no connection, it keeps showing the last data "
+            "fetched online.")
+        refresh_note.setObjectName("HeaderSub")
+        refresh_note.setWordWrap(True)
+        refresh_note.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        card_col.addWidget(refresh_note)
 
         links = QHBoxLayout()
         links.addStretch(1)
@@ -158,30 +183,25 @@ class AboutView(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(scroll)
 
-        # Fetch live profile data in the background.
         self._load_profile()
 
     # ------------------------------------------------------------ sky card UI
     def _build_sky_card(self) -> QWidget:
         sky = StarSky()
-        sky.setMinimumHeight(280)
         sky.setFixedHeight(300)
-        overlay = QLabel()
-        overlay.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        overlay.setStyleSheet("background: transparent;")
-        # Layout inside the sky to host the profile widgets.
         inner_row = QVBoxLayout(sky)
         inner_row.setContentsMargins(24, 18, 24, 18)
+        inner_row.setSpacing(6)
         self._avatar = QLabel("…")
         self._avatar.setFixedSize(84, 84)
         self._avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._avatar.setStyleSheet(
             "background: rgba(255,255,255,0.08); border-radius: 42px;"
             "border: 2px solid rgba(228,51,140,210); color:#9FB0FF; font-size: 12px;")
-        self._handle = QLabel("pinkythegawd")
+        self._handle = QLabel(GITHUB_HANDLE)
+        self._handle.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         self._handle.setStyleSheet(
             "color:#FFFFFF; font-size: 20px; font-weight: 700; background: transparent;")
-        self._handle.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         self._bio = QLabel("loading GitHub profile…")
         self._bio.setWordWrap(True)
         self._bio.setAlignment(Qt.AlignmentFlag.AlignHCenter)
@@ -198,58 +218,75 @@ class AboutView(QWidget):
         return sky
 
     # ------------------------------------------------------------- data fetch
-    @staticmethod
-    def _make_signals():
-        from PyQt6.QtCore import QObject
-
-        class _Sig(QObject):
-            profile = pyqtSignal(dict)
-        return _Sig
-
     def _load_profile(self) -> None:
+        cached = self._config.get("profile_cache") or None
+
         def fetch() -> None:
             data: dict = {}
             try:
                 req = urllib.request.Request(
-                    PROFILE_URL, headers={"User-Agent": "WebPConverterPro/1.0"})
+                    PROFILE_URL, headers={"User-Agent": "WebPConverterPro/1.0.2"})
                 with urllib.request.urlopen(req, timeout=8) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
                 stars = 0
                 try:
                     req2 = urllib.request.Request(
-                        REPO_URL, headers={"User-Agent": "WebPConverterPro/1.0"})
+                        REPO_URL, headers={"User-Agent": "WebPConverterPro/1.0.2"})
                     with urllib.request.urlopen(req2, timeout=8) as resp2:
                         repos = json.loads(resp2.read().decode("utf-8"))
                     stars = sum(int(r.get("stargazers_count", 0)) for r in repos)
                 except Exception:
                     stars = 0
-            except Exception as exc:  # offline → graceful fallback
-                self._signals.profile.emit({"error": str(exc)})
-                return
-            self._signals.profile.emit(data | {"_stars": stars})
+                data["_stars"] = stars
+            except Exception as exc:  # offline → reuse the last cached snapshot
+                if cached:
+                    data = dict(cached)
+                    data["_stars"] = cached.get("stars", 0)
+                    data["_cached"] = True
+                else:
+                    data = {"error": str(exc)}  # no cache either → static card
+            # Direct cross-thread emission: Qt queues it onto the GUI thread.
+            self._signals.profile.emit(data)
 
         threading.Thread(target=fetch, daemon=True).start()
 
+    # ---------------------------------------------------------------- slots
     def _apply_profile(self, data: dict) -> None:
-        if "error" in data:
-            self._bio.setText("Offline — showing static profile info.")
-            self._stats.setText(f"{theme.GITHUB_PROFILE}")
-            return
-        self._handle.setText(data.get("name") or "@pinkythegawd")
-        handle_note = QLabel(f"@pinkythegawd · {data.get('login', 'pinkythegawd')}")
-        # Keep the classic handle visible under the display name:
-        self._handle.setText(f"{data.get('name') or 'pinkythegawd'}   (@pinkythegawd)")
-        self._bio.setText(data.get("bio") or "Software engineer & open-source creator.")
-        avatar_url = data.get("avatar_url", "")
-        if avatar_url:
-            self._load_avatar(avatar_url)
-        stats = [
-            f"📦 {data.get('public_repos', 0)} repos",
-            f"⭐ {data.get('_stars', 0):,} stars earned",
-            f"👥 {data.get('followers', 0):,} followers",
-            f"📍 {data.get('location') or 'Earth'}",
-        ]
-        self._stats.setText("    ·    ".join(stats))
+        try:
+            if "error" in data and not data.get("_cached"):
+                # Neither online nor cached: static card with the pinned handle.
+                self._handle.setText(GITHUB_HANDLE)
+                self._bio.setText("Software engineer & open-source creator — "
+                                  "offline, and no cached profile available yet.")
+                self._stats.setText("Connect to the internet to load the live profile.")
+                return
+            if "error" not in data:
+                # Fresh online fetch: cache it for future offline launches.
+                profile_cache_save(self._config, {
+                    "name": data.get("name") or GITHUB_HANDLE,
+                    "login": data.get("login", GITHUB_HANDLE),
+                    "bio": data.get("bio") or "",
+                    "avatar_url": data.get("avatar_url", ""),
+                    "public_repos": data.get("public_repos", 0),
+                    "followers": data.get("followers", 0),
+                    "location": data.get("location") or "",
+                    "stars": data.get("_stars", 0),
+                })
+            # The GitHub name is always pinned to pinkythegawd.
+            self._handle.setText(GITHUB_HANDLE)
+            self._bio.setText(data.get("bio") or "Software engineer & open-source creator.")
+            avatar_url = data.get("avatar_url", "")
+            if avatar_url:
+                self._load_avatar(avatar_url)
+            stats = [
+                f"📦 {data.get('public_repos', 0)} repos",
+                f"⭐ {int(data.get('_stars', 0)):,} stars earned",
+                f"👥 {int(data.get('followers', 0)):,} followers",
+                f"📍 {data.get('location') or 'Earth'}",
+            ]
+            self._stats.setText("    ·    ".join(stats))
+        except Exception as exc:  # never crash the app from a data update
+            self._bio.setText(f"Profile data unavailable ({exc}).")
 
     def _load_avatar(self, url: str) -> None:
         def fetch_avatar() -> None:
@@ -258,22 +295,17 @@ class AboutView(QWidget):
                     raw = resp.read()
             except Exception:
                 return
-            from PyQt6.QtCore import QByteArray
-            pixmap = QPixmap()
-            pixmap.loadFromData(QByteArray(raw))
-            self._signals_class  # noqa: B018 (keeps reference alive)
-            self._signals.profile  # avatar goes through a dedicated image path:
-            # QPixmap must be created/useJ on the GUI thread, so round-trip bytes:
-            QTimer.singleShot(0, lambda: self._set_avatar_raw(raw))
+            # QPixmap work must happen on the GUI thread — emit raw bytes.
+            self._signals.avatar.emit(raw)
 
         threading.Thread(target=fetch_avatar, daemon=True).start()
 
-    def _set_avatar_raw(self, raw: bytes) -> None:
+    def _set_avatar(self, raw: bytes) -> None:
         pixmap = QPixmap()
-        pixmap.loadFromData(raw)
+        if not pixmap.loadFromData(raw):
+            return
         scaled = pixmap.scaled(84, 84,
                                Qt.AspectRatioMode.KeepAspectRatioByExpanding,
                                Qt.TransformationMode.SmoothTransformation)
         self._avatar.setPixmap(scaled)
-        self._avatar.setStyleSheet(
-            "border-radius: 42px; border: 2px solid rgba(228,51,140,210);")
+        self._avatar.setStyleSheet("border-radius: 42px; border: 2px solid rgba(228,51,140,210);")
